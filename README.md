@@ -72,7 +72,7 @@ tar.exe -xf "$env:USERPROFILE\Downloads\ComfyUI_windows_portable_nvidia.7z" -C C
 
 #### ComfyUIの自動起動（NVIDIAの場合）
 
-自動起動は初期値でAMD用 `C:\ComfyUI_windows_portable\run_amd_gpu.bat` を探すため、NVIDIA環境ではそのままでは自動起動しません。
+自動起動は、AMD用 `run_amd_gpu.bat` が無ければNVIDIA用 `run_nvidia_gpu.bat` を探します（Intel＋NVIDIA環境でも自動起動できます）。
 手動で起動する場合は、ComfyUIフォルダに移動してから実行してください（フォルダ外から実行すると失敗します）。
 
 ```powershell
@@ -107,11 +107,13 @@ winget install --id ggml.llamacpp --exact --source winget
 mkdir C:\ImageCreator
 curl.exe -L -o C:\ImageCreator\server.py https://github.com/akihaduki-creator/Image-Creator-by-Muse/raw/HEAD/server.py
 curl.exe -L -o C:\ImageCreator\start_image_creator.bat https://github.com/akihaduki-creator/Image-Creator-by-Muse/raw/HEAD/start_image_creator.bat
+curl.exe -L -o C:\ImageCreator\launch_hidden.vbs https://github.com/akihaduki-creator/Image-Creator-by-Muse/raw/HEAD/launch_hidden.vbs
 ```
 
 1. ComfyUIの場所が `C:\ComfyUI_windows_portable` 以外なら、環境変数 `COMFYUI_PYTHON` に python.exe のパスを設定する
-2. `start_image_creator.bat` を実行すると、サーバーと必要なエンジンが自動で立ち上がり、ブラウザに画面が開く（http://localhost:8765/）
-3. デスクトップから起動したい場合は、batファイルのコピーではなくショートカットを作ってください（同じフォルダの server.py を探す作りのため）
+2. `launch_hidden.vbs` を実行すると、黒い画面を出さずにサーバーと必要なエンジンが自動で立ち上がり、ブラウザに画面が開く（http://localhost:8765/）。`start_image_creator.bat` でも起動できます
+3. デスクトップから起動したい場合は、ファイルのコピーではなく `launch_hidden.vbs` のショートカットを作ってください（同じフォルダの server.py を探す作りのため）
+4. 終了は画面右上の閉じるボタンで、ComfyUIと翻訳モデルも一緒に止まります。起動時も終了時も黒い画面は出ません
 
 ## ライセンスと注意
 

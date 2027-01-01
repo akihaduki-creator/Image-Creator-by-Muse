@@ -467,9 +467,18 @@ REFS_DIR = (SERVER_DIR / "refs") if IS_WINDOWS else (ANIMA_DIR / "refs")
 SNAPREF_ADAPTER = "snapref_v3.safetensors"
 REF_MAX_BYTES = 20 * 1024 * 1024
 REF_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
-COMFY_BAT = os.environ.get(
-    "MOKOAPP_COMFY_BAT",
-    r"C:\ComfyUI_windows_portable\run_amd_gpu.bat")
+def _default_comfy_bat():
+    # AMD用が無ければNVIDIA用を探す（Intel+NVIDIA環境でも自動起動できるように）
+    amd = r"C:\ComfyUI_windows_portable\run_amd_gpu.bat"
+    nvidia = r"C:\ComfyUI_windows_portable\run_nvidia_gpu.bat"
+    if os.path.exists(amd):
+        return amd
+    if os.path.exists(nvidia):
+        return nvidia
+    return amd
+
+
+COMFY_BAT = os.environ.get("MOKOAPP_COMFY_BAT") or _default_comfy_bat()
 WSL_DISTRO = os.environ.get("MOKOAPP_WSL_DISTRO", "Ubuntu-24.04")
 DRY_RUN = os.environ.get("MOKOAPP_DRY_RUN") == "1"
 # 翻訳モデル（llama.cpp llama-server、OpenAI互換API）
@@ -1432,6 +1441,7 @@ def cancel_generation():
                         ["wsl.exe", "-d", WSL_DISTRO, "--", "bash", "-lc",
                          "pkill -f 'bin-lowmem/sd-cli'"],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                         timeout=15)
                 except (OSError, subprocess.TimeoutExpired):
                     pass
@@ -1623,6 +1633,7 @@ def check_wsl_anima(timeout=20):
         proc = subprocess.run(
             ["wsl.exe", "-d", WSL_DISTRO, "--", "bash", "-lc", inner],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             text=True, encoding="utf-8", errors="replace",
             timeout=timeout)
         for token in (proc.stdout or "").split():
@@ -1769,6 +1780,7 @@ class SdServer:
             cmd, cwd=str(ANIMA_DIR),
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             text=True)
         threading.Thread(target=self._drain_log, daemon=True).start()
         deadline = time.monotonic() + 90
@@ -2691,10 +2703,11 @@ def maybe_autostart_comfy():
               "（手動で起動してください）")
         return
     try:
+        _comfy_log = open(Path(__file__).resolve().parent / "comfy_autostart.log", "ab")
         _autostarted_procs["comfy"] = subprocess.Popen(
             [str(bat)], cwd=str(bat.parent),
-            creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
-            startupinfo=minimized_startupinfo())
+            stdout=_comfy_log, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         print(f"ComfyUIを自動起動しました: {bat}"
               "（最小化した黒い画面は開いたままにしてください）")
     except OSError as e:
@@ -2719,12 +2732,13 @@ def maybe_autostart_llama():
         return
     port = urlparse(LLAMA_URL).port or 8766
     try:
+        _llama_log = open(Path(__file__).resolve().parent / "llama_autostart.log", "ab")
         _autostarted_procs["llama"] = subprocess.Popen(
             [exe, "-hf", LLAMA_MODEL_HF,
              "--host", "127.0.0.1", "--port", str(port),
              "-ngl", "99", "-c", "2048"],
-            creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0),
-            startupinfo=minimized_startupinfo())
+            stdout=_llama_log, stderr=subprocess.STDOUT,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         _llama_autostarted_at = time.monotonic()
         print(f"翻訳モデル（llama-server）を自動起動しました: {exe}"
               "（初回はモデル約1.8GBのダウンロードがあります。"
@@ -2744,6 +2758,7 @@ def _kill_pid_tree(pid):
             proc = subprocess.run(
                 ["taskkill", "/PID", str(pid), "/T", "/F"],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 text=True, encoding="utf-8", errors="replace", timeout=15)
             return proc.returncode == 0
         except (OSError, subprocess.TimeoutExpired):
@@ -2772,6 +2787,7 @@ def _listener_pids_windows(port):
             ["powershell", "-NoProfile", "-NonInteractive",
              "-Command", script],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             text=True, encoding="utf-8", errors="replace", timeout=20)
     except (OSError, subprocess.TimeoutExpired):
         return []
@@ -4748,7 +4764,7 @@ async function loadStatus(){
     if(platform === 'windows' && d.anima_checked === false)
       errs.push('WSL/anima-cpu未確認'+(d.anima_error ? '：'+d.anima_error : ''));
     if(!comfyConnected)
-      errs.push('ComfyUI未接続：run_amd_gpu.batで起動してください');
+      errs.push('ComfyUI未接続：ComfyUIを起動してください');
     if(d.llama && !llamaConnected) errs.push(d.llama.message);
     $('statuserr').innerHTML = errs.length
       ? '<span class="ng">'+errs.join('／')+'</span>' : '';
@@ -5354,6 +5370,7 @@ def run_gen_process(cmd, cwd=None, env=None, timeout=1800):
     proc = subprocess.Popen(
         cmd, cwd=cwd, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         text=True, encoding="utf-8", errors="replace")
     _gen_state["proc"] = proc
     try:
