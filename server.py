@@ -470,9 +470,12 @@ REF_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
 def _default_comfy_bat():
     # AMD用が無ければNVIDIA用を探す（Intel+NVIDIA環境でも自動起動できるように）
     amd = r"C:\ComfyUI_windows_portable\run_amd_gpu.bat"
+    nvidia_nb = r"C:\ComfyUI_windows_portable\run_nvidia_gpu_no_browser.bat"
     nvidia = r"C:\ComfyUI_windows_portable\run_nvidia_gpu.bat"
     if os.path.exists(amd):
         return amd
+    if os.path.exists(nvidia_nb):
+        return nvidia_nb
     if os.path.exists(nvidia):
         return nvidia
     return amd
